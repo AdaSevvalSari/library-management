@@ -1,0 +1,16 @@
+# Maven derleme çıktıları
+target/
+
+# IDE dosyaları
+.vscode/
+.idea/
+*.iml
+
+# Derlenmiş dosyalar
+*.class
+
+# Yönerge PDF'i repoya eklenmiyor
+*.pdf
+
+# Rapor taslakları (Word geçici dosyaları)
+~$*
