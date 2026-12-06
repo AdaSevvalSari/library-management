@@ -30,10 +30,16 @@ class LibraryItemFactoryTest {
     }
 
     @Test
-    void create_validInput_keepsIdAndTitle() {
+    void create_validInput_keepsId() {
         LibraryItem item = LibraryItemFactory.create(ItemType.BOOK, "B1", "Clean Code");
 
         assertEquals("B1", item.getId());
+    }
+
+    @Test
+    void create_validInput_keepsTitle() {
+        LibraryItem item = LibraryItemFactory.create(ItemType.BOOK, "B1", "Clean Code");
+
         assertEquals("Clean Code", item.getTitle());
     }
 

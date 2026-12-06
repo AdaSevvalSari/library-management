@@ -84,18 +84,34 @@ class LoanTest {
     }
 
     @Test
+    void isOverdue_dateBeforeBorrowDate_throwsInvalidDateException() {
+        assertThrows(InvalidDateException.class,
+                () -> bookLoan.isOverdue(BORROW_DATE.minusDays(1)));
+    }
+
+    @Test
     void newLoan_isNotReturned() {
         assertFalse(bookLoan.isReturned());
+    }
+
+    @Test
+    void newLoan_hasNoReturnDate() {
         assertEquals(Optional.empty(), bookLoan.getReturnDate());
     }
 
     @Test
     void markAsReturned_validDate_closesLoan() {
+        bookLoan.markAsReturned(BORROW_DATE.plusDays(10));
+
+        assertTrue(bookLoan.isReturned());
+    }
+
+    @Test
+    void markAsReturned_validDate_savesReturnDate() {
         LocalDate returnDate = BORROW_DATE.plusDays(10);
 
         bookLoan.markAsReturned(returnDate);
 
-        assertTrue(bookLoan.isReturned());
         assertEquals(Optional.of(returnDate), bookLoan.getReturnDate());
     }
 

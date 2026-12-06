@@ -102,6 +102,11 @@ class LibraryTest {
                 () -> library.registerPatron(PatronFactory.create(PatronType.FACULTY, "S1", "Someone")));
     }
 
+    @Test
+    void registerPatron_nullPatron_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class, () -> library.registerPatron(null));
+    }
+
     // ----- borrowItem -----
 
     @Test
@@ -287,6 +292,14 @@ class LibraryTest {
     void calculateOverdueFine_itemNotOnLoan_throwsLoanNotFoundException() {
         assertThrows(LoanNotFoundException.class,
                 () -> library.calculateOverdueFine("B1", BORROW_DATE));
+    }
+
+    @Test
+    void calculateOverdueFine_dateBeforeBorrowDate_throwsInvalidDateException() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        assertThrows(InvalidDateException.class,
+                () -> library.calculateOverdueFine("B1", BORROW_DATE.minusDays(1)));
     }
 
     // ----- payFine -----

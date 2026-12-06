@@ -87,11 +87,17 @@ class ExceptionHierarchyTest {
     }
 
     @Test
-    void messageBasedExceptions_keepGivenMessage() {
-        assertAll(
-                () -> assertEquals("bad date", new InvalidDateException("bad date").getMessage()),
-                () -> assertEquals("bad payment", new InvalidPaymentException("bad payment").getMessage()),
-                () -> assertEquals("bad input", new InvalidInputException("bad input").getMessage())
-        );
+    void invalidDateException_keepsGivenMessage() {
+        assertEquals("bad date", new InvalidDateException("bad date").getMessage());
+    }
+
+    @Test
+    void invalidPaymentException_keepsGivenMessage() {
+        assertEquals("bad payment", new InvalidPaymentException("bad payment").getMessage());
+    }
+
+    @Test
+    void invalidInputException_keepsGivenMessage() {
+        assertEquals("bad input", new InvalidInputException("bad input").getMessage());
     }
 }
