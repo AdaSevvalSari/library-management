@@ -10,6 +10,43 @@ There is no main method and no user interface. The code runs only through the JU
 - **Patrons:** student, faculty. The borrowing limit and the daily fine depend on the patron type.
 - **Operations:** add an item, register a patron, borrow, return, calculate an overdue fine, pay a fine.
 
+## Rules
+
+| Item | Loan period |
+|---|---|
+| Book | 21 days |
+| DVD | 7 days |
+| Magazine | 14 days |
+
+| Patron | Borrowing limit | Daily fine |
+|---|---|---|
+| Student | 3 items | 1.00 |
+| Faculty | 10 items | 0.50 |
+
+A patron with an unpaid fine cannot borrow new items.
+
+## Design
+
+- `Library` is the single entry point (Facade).
+- `PatronPolicy` and `FineCalculator` hold the rules that can change (Strategy).
+- `LibraryItemFactory` and `PatronFactory` create the right objects from a type (Factory).
+- All errors extend `LibraryException`, an unchecked exception.
+- Methods that need a date take it as a parameter. The system clock is never read.
+
+The class diagram is in [docs/uml.puml](docs/uml.puml).
+
+## Project structure
+
+```
+src/main/java/com/library
+├── exception   custom exceptions
+├── factory     LibraryItemFactory, PatronFactory
+├── model       LibraryItem, Book, Dvd, Magazine, Patron, Loan
+├── policy      PatronPolicy, FineCalculator and their implementations
+├── service     Library
+└── util        InputValidator
+```
+
 ## Requirements
 
 - JDK 21
