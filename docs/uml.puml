@@ -1,0 +1,146 @@
+@startuml
+' Library Management - class diagram
+' Render: https://www.plantuml.com/plantuml or the PlantUML extension in VS Code
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+package service {
+  class Library <<Facade>> {
+    - itemsById : Map<String, LibraryItem>
+    - patronsById : Map<String, Patron>
+    - loans : List<Loan>
+    - fineCalculator : FineCalculator
+    + Library(fineCalculator : FineCalculator)
+    + addItem(item : LibraryItem) : void
+    + registerPatron(patron : Patron) : void
+    + borrowItem(patronId : String, itemId : String, borrowDate : LocalDate) : Loan
+    + returnItem(itemId : String, returnDate : LocalDate) : BigDecimal
+    + calculateOverdueFine(itemId : String, onDate : LocalDate) : BigDecimal
+    + payFine(patronId : String, amount : BigDecimal) : void
+    + countActiveLoans(patronId : String) : int
+  }
+}
+
+package model {
+  abstract class LibraryItem {
+    - id : String
+    - title : String
+    - available : boolean
+    + {abstract} getLoanPeriodDays() : int
+    + markAsBorrowed() : void
+    + markAsReturned() : void
+  }
+  class Book {
+    + getLoanPeriodDays() : int
+  }
+  class Dvd {
+    + getLoanPeriodDays() : int
+  }
+  class Magazine {
+    + getLoanPeriodDays() : int
+  }
+
+  class Patron {
+    - id : String
+    - name : String
+    - fineBalance : BigDecimal
+    + getBorrowLimit() : int
+    + getDailyFine() : BigDecimal
+    + hasUnpaidFine() : boolean
+    + addFine(amount : BigDecimal) : void
+    + payFine(amount : BigDecimal) : void
+  }
+
+  class Loan {
+    - borrowDate : LocalDate
+    - dueDate : LocalDate
+    - returnDate : LocalDate
+    + getOverdueDays(onDate : LocalDate) : long
+    + isOverdue(onDate : LocalDate) : boolean
+    + markAsReturned(returnDate : LocalDate) : void
+    + isReturned() : boolean
+  }
+
+  enum ItemType {
+    BOOK
+    DVD
+    MAGAZINE
+  }
+  enum PatronType {
+    STUDENT
+    FACULTY
+  }
+}
+
+package policy {
+  interface PatronPolicy <<Strategy>> {
+    + getBorrowLimit() : int
+    + getDailyFine() : BigDecimal
+  }
+  class StudentPolicy
+  class FacultyPolicy
+
+  interface FineCalculator <<Strategy>> {
+    + calculateFine(loan : Loan, onDate : LocalDate) : BigDecimal
+  }
+  class DailyFineCalculator
+}
+
+package factory {
+  class LibraryItemFactory <<Factory>> {
+    + {static} create(type : ItemType, id : String, title : String) : LibraryItem
+  }
+  class PatronFactory <<Factory>> {
+    + {static} create(type : PatronType, id : String, name : String) : Patron
+  }
+}
+
+package util {
+  class InputValidator {
+    + {static} requireText(value : String, fieldName : String) : String
+    + {static} requireNotNull(value : T, fieldName : String) : T
+  }
+}
+
+package exception {
+  abstract class LibraryException
+  class RuntimeException
+  RuntimeException <|-- LibraryException
+  LibraryException <|-- ItemNotFoundException
+  LibraryException <|-- PatronNotFoundException
+  LibraryException <|-- LoanNotFoundException
+  LibraryException <|-- DuplicateItemException
+  LibraryException <|-- DuplicatePatronException
+  LibraryException <|-- ItemNotAvailableException
+  LibraryException <|-- BorrowLimitExceededException
+  LibraryException <|-- UnpaidFineException
+  LibraryException <|-- InvalidDateException
+  LibraryException <|-- InvalidPaymentException
+  LibraryException <|-- InvalidInputException
+}
+
+LibraryItem <|-- Book
+LibraryItem <|-- Dvd
+LibraryItem <|-- Magazine
+
+PatronPolicy <|.. StudentPolicy
+PatronPolicy <|.. FacultyPolicy
+FineCalculator <|.. DailyFineCalculator
+
+Patron --> "1" PatronPolicy : policy
+Loan --> "1" LibraryItem : item
+Loan --> "1" Patron : patron
+
+Library o-- "*" LibraryItem
+Library o-- "*" Patron
+Library *-- "*" Loan
+Library --> "1" FineCalculator
+
+LibraryItemFactory ..> ItemType
+LibraryItemFactory ..> LibraryItem : creates
+PatronFactory ..> PatronType
+PatronFactory ..> Patron : creates
+PatronFactory ..> PatronPolicy : chooses
+DailyFineCalculator ..> Loan
+@enduml
