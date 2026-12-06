@@ -1,0 +1,129 @@
+package com.library.service;
+
+import com.library.exception.BorrowLimitExceededException;
+import com.library.exception.DuplicateItemException;
+import com.library.exception.DuplicatePatronException;
+import com.library.exception.ItemNotFoundException;
+import com.library.exception.PatronNotFoundException;
+import com.library.exception.UnpaidFineException;
+import com.library.model.LibraryItem;
+import com.library.model.Loan;
+import com.library.model.Patron;
+import com.library.policy.FineCalculator;
+import com.library.util.InputValidator;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Kütüphane işlemlerinin tek giriş noktası (Facade pattern).
+ *
+ * Dışarıdaki kod materyalleri, üyeleri, ödünç kayıtlarını ve ceza hesabını tek tek
+ * bilmek zorunda kalmaz; "borrowItem", "returnItem" gibi basit metotları çağırır.
+ *
+ * Ceza hesaplama kuralı constructor'dan FineCalculator arayüzü olarak gelir
+ * (Dependency Injection). Library hangi somut hesaplayıcının kullanıldığını bilmez
+ * (Dependency Inversion).
+ */
+public class Library {
+
+    private final Map<String, LibraryItem> itemsById = new HashMap<>();
+    private final Map<String, Patron> patronsById = new HashMap<>();
+    private final List<Loan> loans = new ArrayList<>();
+    private final FineCalculator fineCalculator;
+
+    public Library(FineCalculator fineCalculator) {
+        this.fineCalculator = InputValidator.requireNotNull(fineCalculator, "Fine calculator");
+    }
+
+    /**
+     * Kütüphaneye yeni bir materyal ekler.
+     *
+     * @throws DuplicateItemException aynı id ile materyal zaten varsa
+     */
+    public void addItem(LibraryItem item) {
+        InputValidator.requireNotNull(item, "Item");
+        if (itemsById.containsKey(item.getId())) {
+            throw new DuplicateItemException(item.getId());
+        }
+        itemsById.put(item.getId(), item);
+    }
+
+    /**
+     * Kütüphaneye yeni bir üye kaydeder.
+     *
+     * @throws DuplicatePatronException aynı id ile üye zaten kayıtlıysa
+     */
+    public void registerPatron(Patron patron) {
+        InputValidator.requireNotNull(patron, "Patron");
+        if (patronsById.containsKey(patron.getId())) {
+            throw new DuplicatePatronException(patron.getId());
+        }
+        patronsById.put(patron.getId(), patron);
+    }
+
+    /**
+     * Üyeye bir materyal ödünç verir.
+     *
+     * @return oluşturulan ödünç kaydı
+     * @throws PatronNotFoundException                         üye yoksa
+     * @throws ItemNotFoundException                           materyal yoksa
+     * @throws UnpaidFineException                             üyenin ödenmemiş cezası varsa
+     * @throws BorrowLimitExceededException                    üye limitine ulaştıysa
+     * @throws com.library.exception.ItemNotAvailableException materyal zaten ödünçteyse
+     */
+    public Loan borrowItem(String patronId, String itemId, LocalDate borrowDate) {
+        InputValidator.requireNotNull(borrowDate, "Borrow date");
+        Patron patron = findPatron(patronId);
+        LibraryItem item = findItem(itemId);
+
+        checkPatronCanBorrow(patron);
+        item.markAsBorrowed();
+
+        Loan loan = new Loan(item, patron, borrowDate);
+        loans.add(loan);
+        return loan;
+    }
+
+    /**
+     * @return üyenin şu anda elinde olan (iade etmediği) materyal sayısı
+     * @throws PatronNotFoundException üye yoksa
+     */
+    public int countActiveLoans(String patronId) {
+        Patron patron = findPatron(patronId);
+        return (int) loans.stream()
+                .filter(loan -> !loan.isReturned())
+                .filter(loan -> loan.getPatron() == patron)
+                .count();
+    }
+
+    // ----- Yardımcı (private) metotlar -----
+
+    private void checkPatronCanBorrow(Patron patron) {
+        if (patron.hasUnpaidFine()) {
+            throw new UnpaidFineException(patron.getId(), patron.getFineBalance());
+        }
+        if (countActiveLoans(patron.getId()) >= patron.getBorrowLimit()) {
+            throw new BorrowLimitExceededException(patron.getId(), patron.getBorrowLimit());
+        }
+    }
+
+    private Patron findPatron(String patronId) {
+        Patron patron = patronsById.get(patronId);
+        if (patron == null) {
+            throw new PatronNotFoundException(patronId);
+        }
+        return patron;
+    }
+
+    private LibraryItem findItem(String itemId) {
+        LibraryItem item = itemsById.get(itemId);
+        if (item == null) {
+            throw new ItemNotFoundException(itemId);
+        }
+        return item;
+    }
+}
