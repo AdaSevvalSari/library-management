@@ -5,6 +5,7 @@ import com.library.exception.DuplicateItemException;
 import com.library.exception.DuplicatePatronException;
 import com.library.exception.InvalidDateException;
 import com.library.exception.InvalidInputException;
+import com.library.exception.InvalidPaymentException;
 import com.library.exception.ItemNotAvailableException;
 import com.library.exception.ItemNotFoundException;
 import com.library.exception.LibraryException;
@@ -26,6 +27,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -285,6 +287,41 @@ class LibraryTest {
     void calculateOverdueFine_itemNotOnLoan_throwsLoanNotFoundException() {
         assertThrows(LoanNotFoundException.class,
                 () -> library.calculateOverdueFine("B1", BORROW_DATE));
+    }
+
+    // ----- payFine -----
+
+    @Test
+    void payFine_fullAmount_patronCanBorrowAgain() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+        library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        library.payFine("S1", new BigDecimal("3.00"));
+
+        Loan newLoan = library.borrowItem("S1", "B2", BOOK_DUE_DATE.plusDays(3));
+        assertSame(student, newLoan.getPatron());
+    }
+
+    @Test
+    void payFine_partialAmount_leavesRemainingBalance() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+        library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        library.payFine("S1", new BigDecimal("1.00"));
+
+        assertEquals(new BigDecimal("2.00"), student.getFineBalance());
+    }
+
+    @Test
+    void payFine_unknownPatron_throwsPatronNotFoundException() {
+        assertThrows(PatronNotFoundException.class,
+                () -> library.payFine("X9", new BigDecimal("1.00")));
+    }
+
+    @Test
+    void payFine_patronWithoutFine_throwsInvalidPaymentException() {
+        assertThrows(InvalidPaymentException.class,
+                () -> library.payFine("S1", new BigDecimal("1.00")));
     }
 
     // ----- countActiveLoans -----

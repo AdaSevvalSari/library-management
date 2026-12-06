@@ -120,6 +120,16 @@ public class Library {
     }
 
     /**
+     * Üyenin cezasını öder.
+     *
+     * @throws PatronNotFoundException                       üye yoksa
+     * @throws com.library.exception.InvalidPaymentException tutar geçersizse
+     */
+    public void payFine(String patronId, BigDecimal amount) {
+        findPatron(patronId).payFine(amount);
+    }
+
+    /**
      * @return üyenin şu anda elinde olan (iade etmediği) materyal sayısı
      * @throws PatronNotFoundException üye yoksa
      */
