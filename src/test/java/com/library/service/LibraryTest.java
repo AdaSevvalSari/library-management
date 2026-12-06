@@ -3,11 +3,14 @@ package com.library.service;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.exception.DuplicateItemException;
 import com.library.exception.DuplicatePatronException;
+import com.library.exception.InvalidDateException;
 import com.library.exception.InvalidInputException;
 import com.library.exception.ItemNotAvailableException;
 import com.library.exception.ItemNotFoundException;
 import com.library.exception.LibraryException;
+import com.library.exception.LoanNotFoundException;
 import com.library.exception.PatronNotFoundException;
+import com.library.exception.UnpaidFineException;
 import com.library.factory.LibraryItemFactory;
 import com.library.factory.PatronFactory;
 import com.library.model.ItemType;
@@ -18,11 +21,13 @@ import com.library.policy.DailyFineCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LibraryTest {
 
@@ -159,9 +164,127 @@ class LibraryTest {
     }
 
     @Test
+    void borrowItem_patronWithUnpaidFine_throwsUnpaidFineException() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+        library.returnItem("B1", BOOK_DUE_DATE.plusDays(2));
+
+        assertThrows(UnpaidFineException.class,
+                () -> library.borrowItem("S1", "B2", BOOK_DUE_DATE.plusDays(2)));
+    }
+
+    @Test
     void borrowItem_anyRuleViolation_canBeCaughtAsLibraryException() {
         assertThrows(LibraryException.class,
                 () -> library.borrowItem("X9", "B1", BORROW_DATE));
+    }
+
+    // ----- returnItem -----
+
+    @Test
+    void returnItem_onTime_returnsZeroFine() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        BigDecimal fine = library.returnItem("B1", BOOK_DUE_DATE);
+
+        assertEquals(new BigDecimal("0.00"), fine);
+    }
+
+    @Test
+    void returnItem_studentThreeDaysLate_returnsFineOfThree() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        BigDecimal fine = library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        assertEquals(new BigDecimal("3.00"), fine);
+    }
+
+    @Test
+    void returnItem_facultyThreeDaysLate_returnsFineOfOneAndHalf() {
+        library.borrowItem("F1", "B1", BORROW_DATE);
+
+        BigDecimal fine = library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        assertEquals(new BigDecimal("1.50"), fine);
+    }
+
+    @Test
+    void returnItem_late_addsFineToPatronBalance() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        assertEquals(new BigDecimal("3.00"), student.getFineBalance());
+    }
+
+    @Test
+    void returnItem_borrowedItem_makesItemAvailableAgain() {
+        Loan loan = library.borrowItem("S1", "B1", BORROW_DATE);
+
+        library.returnItem("B1", BOOK_DUE_DATE);
+
+        assertTrue(loan.getItem().isAvailable());
+    }
+
+    @Test
+    void returnItem_dvdLoan_usesSevenDayLoanPeriod() {
+        library.borrowItem("S1", "D1", BORROW_DATE);
+
+        BigDecimal fine = library.returnItem("D1", BORROW_DATE.plusDays(10));
+
+        assertEquals(new BigDecimal("3.00"), fine);
+    }
+
+    @Test
+    void returnItem_usesInjectedFineCalculator() {
+        // Gerçek hesaplayıcı yerine sabit 9.99 döndüren sahte bir hesaplayıcı veriyoruz.
+        Library libraryWithFakeCalculator = new Library((loan, date) -> new BigDecimal("9.99"));
+        libraryWithFakeCalculator.registerPatron(PatronFactory.create(PatronType.STUDENT, "S1", "Ada"));
+        libraryWithFakeCalculator.addItem(LibraryItemFactory.create(ItemType.BOOK, "B1", "Clean Code"));
+        libraryWithFakeCalculator.borrowItem("S1", "B1", BORROW_DATE);
+
+        BigDecimal fine = libraryWithFakeCalculator.returnItem("B1", BORROW_DATE);
+
+        assertEquals(new BigDecimal("9.99"), fine);
+    }
+
+    @Test
+    void returnItem_itemNotOnLoan_throwsLoanNotFoundException() {
+        assertThrows(LoanNotFoundException.class,
+                () -> library.returnItem("B1", BORROW_DATE));
+    }
+
+    @Test
+    void returnItem_dateBeforeBorrowDate_throwsInvalidDateException() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        assertThrows(InvalidDateException.class,
+                () -> library.returnItem("B1", BORROW_DATE.minusDays(1)));
+    }
+
+    // ----- calculateOverdueFine -----
+
+    @Test
+    void calculateOverdueFine_fiveDaysLate_returnsFineOfFive() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        BigDecimal fine = library.calculateOverdueFine("B1", BOOK_DUE_DATE.plusDays(5));
+
+        assertEquals(new BigDecimal("5.00"), fine);
+    }
+
+    @Test
+    void calculateOverdueFine_lateItem_doesNotChangePatronBalance() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        library.calculateOverdueFine("B1", BOOK_DUE_DATE.plusDays(5));
+
+        assertFalse(student.hasUnpaidFine());
+    }
+
+    @Test
+    void calculateOverdueFine_itemNotOnLoan_throwsLoanNotFoundException() {
+        assertThrows(LoanNotFoundException.class,
+                () -> library.calculateOverdueFine("B1", BORROW_DATE));
     }
 
     // ----- countActiveLoans -----
@@ -172,6 +295,16 @@ class LibraryTest {
         library.borrowItem("S1", "D1", BORROW_DATE);
 
         assertEquals(2, library.countActiveLoans("S1"));
+    }
+
+    @Test
+    void countActiveLoans_afterReturn_decreases() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+        library.borrowItem("S1", "D1", BORROW_DATE);
+
+        library.returnItem("B1", BORROW_DATE.plusDays(1));
+
+        assertEquals(1, library.countActiveLoans("S1"));
     }
 
     @Test

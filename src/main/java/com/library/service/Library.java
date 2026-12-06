@@ -4,6 +4,7 @@ import com.library.exception.BorrowLimitExceededException;
 import com.library.exception.DuplicateItemException;
 import com.library.exception.DuplicatePatronException;
 import com.library.exception.ItemNotFoundException;
+import com.library.exception.LoanNotFoundException;
 import com.library.exception.PatronNotFoundException;
 import com.library.exception.UnpaidFineException;
 import com.library.model.LibraryItem;
@@ -12,6 +13,7 @@ import com.library.model.Patron;
 import com.library.policy.FineCalculator;
 import com.library.util.InputValidator;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -89,6 +91,35 @@ public class Library {
     }
 
     /**
+     * Materyali iade alır. Gecikme varsa cezayı üyenin bakiyesine ekler.
+     *
+     * @return bu iade için kesilen ceza (gecikme yoksa sıfır)
+     * @throws LoanNotFoundException                      materyal ödünçte değilse
+     * @throws com.library.exception.InvalidDateException iade tarihi ödünç tarihinden önceyse
+     */
+    public BigDecimal returnItem(String itemId, LocalDate returnDate) {
+        Loan loan = findActiveLoan(itemId);
+        BigDecimal fine = fineCalculator.calculateFine(loan, returnDate);
+
+        loan.markAsReturned(returnDate);
+        loan.getItem().markAsReturned();
+        loan.getPatron().addFine(fine);
+        return fine;
+    }
+
+    /**
+     * Henüz iade edilmemiş bir materyalin verilen tarihteki gecikme cezasını hesaplar.
+     * Hiçbir şeyi değiştirmez, sadece hesaplar.
+     *
+     * @throws LoanNotFoundException                      materyal ödünçte değilse
+     * @throws com.library.exception.InvalidDateException tarih ödünç tarihinden önceyse
+     */
+    public BigDecimal calculateOverdueFine(String itemId, LocalDate onDate) {
+        Loan loan = findActiveLoan(itemId);
+        return fineCalculator.calculateFine(loan, onDate);
+    }
+
+    /**
      * @return üyenin şu anda elinde olan (iade etmediği) materyal sayısı
      * @throws PatronNotFoundException üye yoksa
      */
@@ -125,5 +156,13 @@ public class Library {
             throw new ItemNotFoundException(itemId);
         }
         return item;
+    }
+
+    private Loan findActiveLoan(String itemId) {
+        return loans.stream()
+                .filter(loan -> !loan.isReturned())
+                .filter(loan -> loan.getItem().getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new LoanNotFoundException(itemId));
     }
 }
