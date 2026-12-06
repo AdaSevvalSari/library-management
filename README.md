@@ -33,7 +33,11 @@ A patron with an unpaid fine cannot borrow new items.
 - All errors extend `LibraryException`, an unchecked exception.
 - Methods that need a date take it as a parameter. The system clock is never read.
 
-The class diagram is in [docs/uml.puml](docs/uml.puml).
+### Class diagram
+
+![UML class diagram](docs/uml.png)
+
+The PlantUML source of the diagram is in [docs/uml.puml](docs/uml.puml).
 
 ## Project structure
 
