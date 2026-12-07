@@ -30,6 +30,11 @@ class LoanTest {
     }
 
     @Test
+    void constructor_validInput_keepsBorrowDate() {
+        assertEquals(BORROW_DATE, bookLoan.getBorrowDate());
+    }
+
+    @Test
     void constructor_book_dueDateIs21DaysLater() {
         assertEquals(LocalDate.of(2026, 11, 23), bookLoan.getDueDate());
     }

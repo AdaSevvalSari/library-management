@@ -24,6 +24,11 @@ class PatronTest {
     }
 
     @Test
+    void constructor_validInput_keepsName() {
+        assertEquals("Ada", student.getName());
+    }
+
+    @Test
     void constructor_nullPolicy_throwsInvalidInputException() {
         assertThrows(InvalidInputException.class, () -> new Patron("P1", "Ada", null));
     }

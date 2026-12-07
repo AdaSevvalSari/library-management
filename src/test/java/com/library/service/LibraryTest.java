@@ -267,6 +267,20 @@ class LibraryTest {
     }
 
     @Test
+    void returnItem_itemBorrowedAgain_usesNewLoanNotOldOne() {
+        // İlk ödünç: öğrenci zamanında iade ediyor.
+        library.borrowItem("S1", "B1", BORROW_DATE);
+        library.returnItem("B1", BORROW_DATE.plusDays(1));
+        // İkinci ödünç: akademisyen aynı kitabı alıp 2 gün geç iade ediyor.
+        LocalDate secondBorrowDate = BORROW_DATE.plusDays(2);
+        library.borrowItem("F1", "B1", secondBorrowDate);
+
+        BigDecimal fine = library.returnItem("B1", secondBorrowDate.plusDays(21 + 2));
+
+        assertEquals(new BigDecimal("1.00"), fine);
+    }
+
+    @Test
     void returnItem_itemNotOnLoan_throwsLoanNotFoundException() {
         assertThrows(LoanNotFoundException.class,
                 () -> library.returnItem("B1", BORROW_DATE));
