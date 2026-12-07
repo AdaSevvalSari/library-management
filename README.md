@@ -30,6 +30,8 @@ A patron with an unpaid fine cannot borrow new items.
 - `Library` is the single entry point (Facade).
 - `PatronPolicy` and `FineCalculator` hold the rules that can change (Strategy).
 - `LibraryItemFactory` and `PatronFactory` create the right objects from a type (Factory).
+- `LoanListener` gets a message when an item is borrowed or returned. `LoanStatistics` uses it to count loans and fines (Observer).
+- `CappedFineCalculator` wraps another `FineCalculator` and puts a maximum on the fine (Decorator).
 - All errors extend `LibraryException`, an unchecked exception.
 - Methods that need a date take it as a parameter. The system clock is never read.
 
@@ -43,6 +45,7 @@ The PlantUML source of the diagram is in [docs/uml.puml](docs/uml.puml).
 
 ```
 src/main/java/com/library
+├── event       LoanListener, LoanStatistics
 ├── exception   custom exceptions
 ├── factory     LibraryItemFactory, PatronFactory
 ├── model       LibraryItem, Book, Dvd, Magazine, Patron, Loan
@@ -74,7 +77,7 @@ You can also run the tests from the Test Explorer in VS Code (Extension Pack for
 
 ## Test coverage
 
-There are 127 tests and all of them pass. JaCoCo measures the coverage when the tests run:
+There are 146 tests and all of them pass. JaCoCo measures the coverage when the tests run:
 
 | Lines | Branches | Methods |
 |---|---|---|

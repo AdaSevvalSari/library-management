@@ -10,8 +10,10 @@ package service {
     - itemsById : Map<String, LibraryItem>
     - patronsById : Map<String, Patron>
     - loans : List<Loan>
+    - listeners : List<LoanListener>
     - fineCalculator : FineCalculator
     + Library(fineCalculator : FineCalculator)
+    + addListener(listener : LoanListener) : void
     + addItem(item : LibraryItem) : void
     + registerPatron(patron : Patron) : void
     + borrowItem(patronId : String, itemId : String, borrowDate : LocalDate) : Loan
@@ -85,6 +87,23 @@ package policy {
     + calculateFine(loan : Loan, onDate : LocalDate) : BigDecimal
   }
   class DailyFineCalculator
+  class CappedFineCalculator <<Decorator>> {
+    - wrappedCalculator : FineCalculator
+    - maxFine : BigDecimal
+    + calculateFine(loan : Loan, onDate : LocalDate) : BigDecimal
+  }
+}
+
+package event {
+  interface LoanListener <<Observer>> {
+    + onItemBorrowed(loan : Loan) : void
+    + onItemReturned(loan : Loan, fine : BigDecimal) : void
+  }
+  class LoanStatistics {
+    - borrowCount : int
+    - returnCount : int
+    - totalFines : BigDecimal
+  }
 }
 
 package factory {
@@ -127,6 +146,9 @@ LibraryItem <|-- Magazine
 PatronPolicy <|.. StudentPolicy
 PatronPolicy <|.. FacultyPolicy
 FineCalculator <|.. DailyFineCalculator
+FineCalculator <|.. CappedFineCalculator
+CappedFineCalculator --> "1" FineCalculator : wraps
+LoanListener <|.. LoanStatistics
 
 Patron --> "1" PatronPolicy : policy
 Loan --> "1" LibraryItem : item
@@ -136,6 +158,7 @@ Library o-- "*" LibraryItem
 Library o-- "*" Patron
 Library *-- "*" Loan
 Library --> "1" FineCalculator
+Library --> "*" LoanListener : listeners
 
 LibraryItemFactory ..> ItemType
 LibraryItemFactory ..> LibraryItem : creates
