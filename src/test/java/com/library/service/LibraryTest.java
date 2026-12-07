@@ -1,5 +1,6 @@
 package com.library.service;
 
+import com.library.event.LoanStatistics;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.exception.DuplicateItemException;
 import com.library.exception.DuplicatePatronException;
@@ -18,7 +19,9 @@ import com.library.model.ItemType;
 import com.library.model.Loan;
 import com.library.model.Patron;
 import com.library.model.PatronType;
+import com.library.policy.CappedFineCalculator;
 import com.library.policy.DailyFineCalculator;
+import com.library.policy.FineCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -406,5 +409,71 @@ class LibraryTest {
     @Test
     void countActiveLoans_unknownPatron_throwsPatronNotFoundException() {
         assertThrows(PatronNotFoundException.class, () -> library.countActiveLoans("X9"));
+    }
+
+    // ----- addListener (Observer) -----
+
+    @Test
+    void addListener_nullListener_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class, () -> library.addListener(null));
+    }
+
+    @Test
+    void borrowItem_withListener_listenerIsNotified() {
+        LoanStatistics statistics = new LoanStatistics();
+        library.addListener(statistics);
+
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        assertEquals(1, statistics.getBorrowCount());
+    }
+
+    @Test
+    void borrowItem_failedBorrow_listenerIsNotNotified() {
+        LoanStatistics statistics = new LoanStatistics();
+        library.addListener(statistics);
+
+        assertThrows(ItemNotFoundException.class, () -> library.borrowItem("S1", "X9", BORROW_DATE));
+
+        assertEquals(0, statistics.getBorrowCount());
+    }
+
+    @Test
+    void returnItem_withListener_listenerGetsTheFine() {
+        LoanStatistics statistics = new LoanStatistics();
+        library.addListener(statistics);
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        library.returnItem("B1", BOOK_DUE_DATE.plusDays(3));
+
+        assertEquals(new BigDecimal("3.00"), statistics.getTotalFines());
+    }
+
+    @Test
+    void borrowItem_twoListeners_bothAreNotified() {
+        LoanStatistics first = new LoanStatistics();
+        LoanStatistics second = new LoanStatistics();
+        library.addListener(first);
+        library.addListener(second);
+
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        // İki dinleyici de 1 kez haber aldıysa toplam 2 olur.
+        assertEquals(2, first.getBorrowCount() + second.getBorrowCount());
+    }
+
+    // ----- CappedFineCalculator ile Library (Decorator) -----
+
+    @Test
+    void returnItem_cappedFineCalculator_fineIsNotMoreThanMax() {
+        FineCalculator capped = new CappedFineCalculator(new DailyFineCalculator(), new BigDecimal("5.00"));
+        Library cappedLibrary = new Library(capped);
+        cappedLibrary.registerPatron(PatronFactory.create(PatronType.STUDENT, "S1", "Ada"));
+        cappedLibrary.addItem(LibraryItemFactory.create(ItemType.BOOK, "B1", "Clean Code"));
+        cappedLibrary.borrowItem("S1", "B1", BORROW_DATE);
+
+        BigDecimal fine = cappedLibrary.returnItem("B1", BOOK_DUE_DATE.plusDays(10));
+
+        assertEquals(new BigDecimal("5.00"), fine);
     }
 }

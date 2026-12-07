@@ -1,5 +1,6 @@
 package com.library.service;
 
+import com.library.event.LoanListener;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.exception.DuplicateItemException;
 import com.library.exception.DuplicatePatronException;
@@ -30,6 +31,8 @@ import java.util.Map;
  * (Dependency Injection). Library hangi somut hesaplayıcının kullanıldığını bilmez
  * (Dependency Inversion).
  *
+ * Ödünç verme ve iade olaylarında kayıtlı LoanListener'lara haber verir (Observer pattern).
+ *
  * Tüm metotlar null veya boş bir id / tarih aldığında InvalidInputException fırlatır.
  */
 public class Library {
@@ -37,10 +40,20 @@ public class Library {
     private final Map<String, LibraryItem> itemsById = new HashMap<>();
     private final Map<String, Patron> patronsById = new HashMap<>();
     private final List<Loan> loans = new ArrayList<>();
+    private final List<LoanListener> listeners = new ArrayList<>();
     private final FineCalculator fineCalculator;
 
     public Library(FineCalculator fineCalculator) {
         this.fineCalculator = InputValidator.requireNotNull(fineCalculator, "Fine calculator");
+    }
+
+    /**
+     * Ödünç verme ve iade olaylarını dinleyecek bir dinleyici ekler.
+     *
+     * @throws com.library.exception.InvalidInputException dinleyici null ise
+     */
+    public void addListener(LoanListener listener) {
+        listeners.add(InputValidator.requireNotNull(listener, "Listener"));
     }
 
     /**
@@ -89,6 +102,7 @@ public class Library {
 
         Loan loan = new Loan(item, patron, borrowDate);
         loans.add(loan);
+        listeners.forEach(listener -> listener.onItemBorrowed(loan));
         return loan;
     }
 
@@ -106,6 +120,7 @@ public class Library {
         loan.markAsReturned(returnDate);
         loan.getItem().markAsReturned();
         loan.getPatron().addFine(fine);
+        listeners.forEach(listener -> listener.onItemReturned(loan, fine));
         return fine;
     }
 
