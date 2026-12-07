@@ -29,6 +29,8 @@ import java.util.Map;
  * Ceza hesaplama kuralı constructor'dan FineCalculator arayüzü olarak gelir
  * (Dependency Injection). Library hangi somut hesaplayıcının kullanıldığını bilmez
  * (Dependency Inversion).
+ *
+ * Tüm metotlar null veya boş bir id / tarih aldığında InvalidInputException fırlatır.
  */
 public class Library {
 
@@ -152,7 +154,11 @@ public class Library {
         }
     }
 
+    // Arama metotları önce id'nin boş olmadığını kontrol eder.
+    // Böylece boş/null id için "bulunamadı" yerine daha doğru olan InvalidInputException fırlatılır.
+
     private Patron findPatron(String patronId) {
+        InputValidator.requireText(patronId, "Patron id");
         Patron patron = patronsById.get(patronId);
         if (patron == null) {
             throw new PatronNotFoundException(patronId);
@@ -161,6 +167,7 @@ public class Library {
     }
 
     private LibraryItem findItem(String itemId) {
+        InputValidator.requireText(itemId, "Item id");
         LibraryItem item = itemsById.get(itemId);
         if (item == null) {
             throw new ItemNotFoundException(itemId);
@@ -169,6 +176,7 @@ public class Library {
     }
 
     private Loan findActiveLoan(String itemId) {
+        InputValidator.requireText(itemId, "Item id");
         return loans.stream()
                 .filter(loan -> !loan.isReturned())
                 .filter(loan -> loan.getItem().getId().equals(itemId))

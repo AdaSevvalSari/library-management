@@ -144,6 +144,18 @@ class LibraryTest {
     }
 
     @Test
+    void borrowItem_blankPatronId_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class,
+                () -> library.borrowItem(" ", "B1", BORROW_DATE));
+    }
+
+    @Test
+    void borrowItem_nullItemId_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class,
+                () -> library.borrowItem("S1", null, BORROW_DATE));
+    }
+
+    @Test
     void borrowItem_nullDate_throwsInvalidInputException() {
         assertThrows(InvalidInputException.class,
                 () -> library.borrowItem("S1", "B1", null));
@@ -261,6 +273,20 @@ class LibraryTest {
     }
 
     @Test
+    void returnItem_blankItemId_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class,
+                () -> library.returnItem("", BORROW_DATE));
+    }
+
+    @Test
+    void returnItem_nullDate_throwsInvalidInputException() {
+        library.borrowItem("S1", "B1", BORROW_DATE);
+
+        assertThrows(InvalidInputException.class,
+                () -> library.returnItem("B1", null));
+    }
+
+    @Test
     void returnItem_dateBeforeBorrowDate_throwsInvalidDateException() {
         library.borrowItem("S1", "B1", BORROW_DATE);
 
@@ -329,6 +355,12 @@ class LibraryTest {
     void payFine_unknownPatron_throwsPatronNotFoundException() {
         assertThrows(PatronNotFoundException.class,
                 () -> library.payFine("X9", new BigDecimal("1.00")));
+    }
+
+    @Test
+    void payFine_nullPatronId_throwsInvalidInputException() {
+        assertThrows(InvalidInputException.class,
+                () -> library.payFine(null, new BigDecimal("1.00")));
     }
 
     @Test
